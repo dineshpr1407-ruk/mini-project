@@ -1,0 +1,350 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+struct clientData
+{
+    unsigned int accountNumber;
+    char surname[20];
+    char givenName[20];
+    double amount;
+    int password;
+};
+
+int menu();
+void setupFile(FILE *fp);
+void addAccount(FILE *fp);
+void addMoney(FILE *fp);
+void takeMoney(FILE *fp);
+void viewBalance(FILE *fp);
+void updatePassword(FILE *fp);
+void removeAccount(FILE *fp);
+void createReport(FILE *fp);
+
+int main()
+{
+    FILE *fp;
+
+    fp = fopen("bank.dat", "rb+");
+
+    if (fp == NULL)
+    {
+        fp = fopen("bank.dat", "wb+");
+        setupFile(fp);
+        printf("Database Created Successfully\n");
+    }
+
+    int option;
+
+    while ((option = menu()) != 9)
+    {
+        switch (option)
+        {
+        case 1:
+            addAccount(fp);
+            break;
+
+        case 2:
+            addMoney(fp);
+            break;
+
+        case 3:
+            takeMoney(fp);
+            break;
+
+        case 4:
+            viewBalance(fp);
+            break;
+
+        case 5:
+            updatePassword(fp);
+            break;
+
+        case 6:
+            removeAccount(fp);
+            break;
+
+        case 7:
+            createReport(fp);
+            break;
+
+        case 8:
+            setupFile(fp);
+            printf("Database Reset Completed\n");
+            break;
+
+        default:
+            printf("Wrong Choice\n");
+        }
+    }
+
+    fclose(fp);
+    return 0;
+}
+
+void setupFile(FILE *fp)
+{
+    struct clientData empty = {0, "", "", 0.0, 0};
+
+    rewind(fp);
+
+    for (int i = 0; i < 100; i++)
+    {
+        fwrite(&empty, sizeof(struct clientData), 1, fp);
+    }
+
+    fflush(fp);
+}
+
+int menu()
+{
+    int choice;
+
+    printf("\n===== ATM MENU =====\n");
+    printf("1. Add Account\n");
+    printf("2. Deposit Amount\n");
+    printf("3. Withdraw Amount\n");
+    printf("4. Check Balance\n");
+    printf("5. Change Password\n");
+    printf("6. Delete Account\n");
+    printf("7. Generate Report\n");
+    printf("8. Reset Database\n");
+    printf("9. Exit\n");
+
+    printf("Enter Choice : ");
+    scanf("%d", &choice);
+
+    return choice;
+}
+
+void addAccount(FILE *fp)
+{
+    struct clientData user = {0, "", "", 0.0, 0};
+
+    int accNo;
+
+    printf("Enter Account Number (1-100): ");
+    scanf("%d", &accNo);
+
+    if (accNo < 1 || accNo > 100)
+    {
+        printf("Invalid Account Number\n");
+        return;
+    }
+
+    fseek(fp, (accNo - 1) * sizeof(user), SEEK_SET);
+    fread(&user, sizeof(user), 1, fp);
+
+    if (user.accountNumber == accNo)
+    {
+        printf("Account Already Exists\n");
+        return;
+    }
+
+    printf("Enter Surname GivenName Balance Password:\n");
+    scanf("%s%s%lf%d", user.surname, user.givenName, &user.amount, &user.password);
+
+    user.accountNumber = accNo;
+
+    fseek(fp, (accNo - 1) * sizeof(user), SEEK_SET);
+    fwrite(&user, sizeof(user), 1, fp);
+
+    printf("Account Added Successfully\n");
+}
+
+void addMoney(FILE *fp)
+{
+    struct clientData user;
+
+    int accNo;
+    double cash;
+
+    printf("Enter Account Number: ");
+    scanf("%d", &accNo);
+
+    fseek(fp, (accNo - 1) * sizeof(user), SEEK_SET);
+    fread(&user, sizeof(user), 1, fp);
+
+    if (user.accountNumber != accNo)
+    {
+        printf("Account Not Found\n");
+        return;
+    }
+
+    printf("Enter Deposit Amount: ");
+    scanf("%lf", &cash);
+
+    if (cash <= 0)
+    {
+        printf("Invalid Amount\n");
+        return;
+    }
+
+    user.amount += cash;
+
+    fseek(fp, -sizeof(user), SEEK_CUR);
+    fwrite(&user, sizeof(user), 1, fp);
+
+    printf("Deposit Completed\n");
+}
+
+void takeMoney(FILE *fp)
+{
+    struct clientData user;
+
+    int accNo, pass;
+    double cash;
+
+    printf("Enter Account Number: ");
+    scanf("%d", &accNo);
+
+    fseek(fp, (accNo - 1) * sizeof(user), SEEK_SET);
+    fread(&user, sizeof(user), 1, fp);
+
+    if (user.accountNumber != accNo)
+    {
+        printf("Account Not Found\n");
+        return;
+    }
+
+    printf("Enter Password: ");
+    scanf("%d", &pass);
+
+    if (pass != user.password)
+    {
+        printf("Incorrect Password\n");
+        return;
+    }
+
+    printf("Enter Withdraw Amount: ");
+    scanf("%lf", &cash);
+
+    if (cash <= 0 || cash > user.amount)
+    {
+        printf("Insufficient Balance\n");
+        return;
+    }
+
+    user.amount -= cash;
+
+    fseek(fp, -sizeof(user), SEEK_CUR);
+    fwrite(&user, sizeof(user), 1, fp);
+
+    printf("Withdrawal Successful\n");
+}
+
+void viewBalance(FILE *fp)
+{
+    struct clientData user;
+
+    int accNo, pass;
+
+    printf("Enter Account Number: ");
+    scanf("%d", &accNo);
+
+    fseek(fp, (accNo - 1) * sizeof(user), SEEK_SET);
+    fread(&user, sizeof(user), 1, fp);
+
+    if (user.accountNumber != accNo)
+    {
+        printf("Account Not Found\n");
+        return;
+    }
+
+    printf("Enter Password: ");
+    scanf("%d", &pass);
+
+    if (pass != user.password)
+    {
+        printf("Incorrect Password\n");
+        return;
+    }
+
+    printf("Available Balance : %.2lf\n", user.amount);
+}
+
+void updatePassword(FILE *fp)
+{
+    struct clientData user;
+
+    int accNo, oldPass, newPass;
+
+    printf("Enter Account Number: ");
+    scanf("%d", &accNo);
+
+    fseek(fp, (accNo - 1) * sizeof(user), SEEK_SET);
+    fread(&user, sizeof(user), 1, fp);
+
+    if (user.accountNumber != accNo)
+    {
+        printf("Account Not Found\n");
+        return;
+    }
+
+    printf("Enter Old Password: ");
+    scanf("%d", &oldPass);
+
+    if (oldPass != user.password)
+    {
+        printf("Wrong Password\n");
+        return;
+    }
+
+    printf("Enter New Password: ");
+    scanf("%d", &newPass);
+
+    user.password = newPass;
+
+    fseek(fp, -sizeof(user), SEEK_CUR);
+    fwrite(&user, sizeof(user), 1, fp);
+
+    printf("Password Changed Successfully\n");
+}
+
+void removeAccount(FILE *fp)
+{
+    struct clientData empty = {0, "", "", 0.0, 0};
+
+    int accNo;
+
+    printf("Enter Account Number: ");
+    scanf("%d", &accNo);
+
+    fseek(fp, (accNo - 1) * sizeof(empty), SEEK_SET);
+    fwrite(&empty, sizeof(empty), 1, fp);
+
+    printf("Account Deleted Successfully\n");
+}
+
+void createReport(FILE *fp)
+{
+    FILE *report = fopen("report.txt", "w");
+
+    struct clientData user;
+
+    if (report == NULL)
+    {
+        printf("File Error\n");
+        return;
+    }
+
+    rewind(fp);
+
+    fprintf(report, "%-6s %-15s %-15s %-10s\n",
+            "AccNo", "Surname", "GivenName", "Balance");
+
+    while (fread(&user, sizeof(user), 1, fp) == 1)
+    {
+        if (user.accountNumber != 0)
+        {
+            fprintf(report, "%d %-15s %-15s %.2lf\n",
+                    user.accountNumber,
+                    user.surname,
+                    user.givenName,
+                    user.amount);
+        }
+    }
+
+    fclose(report);
+
+    printf("Report Generated Successfully\n");
+}
